@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#171018">
+<title>Underground Drill Stage</title>
+<style>
+  :root { color-scheme: dark; --gold:#ff9c32; --red:#d94b2d; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#171018; }
+  body {
+    font-family: system-ui, sans-serif;
+    /* Safari's visible browser chrome is outside the page viewport. The scene fills
+       the usable page area and keeps the requested 45:55 split within it. */
+    height:100vh;
+    height:100svh;
+    padding-top:env(safe-area-inset-top);
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  .stage {
+    width:100%; height:100%; display:grid;
+    grid-template-rows:45fr 55fr; overflow:hidden;
+    background:#171018;
+  }
+  .upper, .lower { position:relative; overflow:hidden; isolation:isolate; }
+  /* UPPER: underground chamber */
+  .upper {
+    background:
+      radial-gradient(ellipse at 50% 76%, rgba(255,130,37,.18), transparent 48%),
+      linear-gradient(180deg,#17111f 0%,#2b1b27 55%,#392126 100%);
+    border-bottom:3px solid #100d13;
+  }
+  .cave-glow {
+    position:absolute; inset:0;
+    background:radial-gradient(ellipse at 50% 100%,rgba(255,119,31,.18),transparent 60%);
+    animation: glow 4s ease-in-out infinite alternate;
+  }
+  .brick-wall {
+    position:absolute; inset:0;
+    opacity:.55;
+    animation: wallDrift 18s linear infinite;
+    background-color:transparent;
+    background-image:
+      linear-gradient(90deg, transparent 0 47px, rgba(10,7,12,.55) 48px 51px, transparent 52px),
+      linear-gradient(0deg, transparent 0 27px, rgba(10,7,12,.55) 28px 31px, transparent 32px);
+    background-size:96px 60px;
+    mask-image:linear-gradient(to bottom,black,transparent 92%);
+  }
+  .ceiling {
+    position:absolute; left:-4%; right:-4%; top:-20px; height:68px;
+    background:repeating-linear-gradient(90deg,#50313a 0 62px,#241923 62px 68px);
+    border-bottom:7px solid #140f17;
+    box-shadow:0 9px 18px #0b0810;
+    transform:skewY(-1deg);
+  }
+  .pipe {
+    position:absolute; top:17%; right:8%; width:66px; height:42%;
+    animation: pipeBreathe 3.8s ease-in-out infinite;
+    background:linear-gradient(90deg,#176044,#36a66a 25%,#1e754e 65%,#10412f);
+    border:5px solid #102c24; border-radius:8px 8px 2px 2px;
+    box-shadow:inset 8px 0 0 rgba(255,255,255,.12), 0 8px 15px #0c0a10;
+  }
+  .pipe:after { content:""; position:absolute; top:0; bottom:0; left:-35%; width:24%; background:linear-gradient(90deg,transparent,rgba(210,255,220,.38),transparent); transform:skewX(-18deg); animation:pipeShine 3.2s ease-in-out infinite; }
+  .pipe:before {
+    content:""; position:absolute; top:-12px; left:-12px; width:80px; height:19px;
+    border:5px solid #102c24; border-radius:5px;
+    background:linear-gradient(90deg,#1d704d,#49b477,#1b6948);
+  }
+  .platform {
+    position:absolute; width:clamp(92px,17vw,170px); height:19px;
+    border:4px solid #62251f; border-radius:4px;
+    background:linear-gradient(180deg,#ffb34d 0%,#ed702c 50%,#a93b27 100%);
+    box-shadow:inset 0 3px 0 rgba(255,238,174,.6),0 7px 0 #391c20,0 12px 17px #100b13;
+  }
+  .platform:before, .platform:after {
+    content:""; position:absolute; top:4px; width:7px; height:5px; background:#6e2a22;
+  }
+  .platform:before { left:12px; } .platform:after { right:12px; }
+  .p1 { left:12%; top:40%; animation:floatA 3.4s ease-in-out infinite, platformTravelA 7s ease-in-out infinite; }
+  .p2 { right:20%; top:59%; width:clamp(78px,13vw,130px); animation:floatB 4.2s ease-in-out infinite, platformTravelB 8.5s ease-in-out infinite; }
+  .p3 { left:44%; top:22%; width:clamp(72px,12vw,118px); transform:scale(.78); animation:floatC 5s ease-in-out infinite, platformTilt 4.3s ease-in-out infinite; }
+  .coin {
+    position:absolute; left:27%; top:23%; width:17px; height:23px;
+    border:3px solid #9b5719; border-radius:50%;
+    background:linear-gradient(90deg,#d77b18,#ffe37a,#d77b18);
+    box-shadow:0 0 13px #ffb52e;
+    animation:coin 1.1s ease-in-out infinite alternate;
+  }
+  .brick {
+    position:absolute; width:36px; height:30px; border:3px solid #3d2025;
+    background:linear-gradient(135deg,#a95435,#71352e);
+    box-shadow:inset 3px 3px 0 rgba(255,190,125,.18),3px 4px 0 #1a1118;
+  }
+  .b1 { left:7%; top:68%; } .b2 { left:calc(7% + 38px); top:68%; }
+  .b3 { left:calc(7% + 76px); top:68%; }
+  .b4 { right:9%; top:75%; }
+  .dust {
+    position:absolute; width:4px; height:4px; border-radius:50%;
+    background:#ffb05b; box-shadow:0 0 8px #ff7a27;
+    animation:dust 4s linear infinite;
+  }
+  .d1 { left:20%; top:72%; } .d2 { left:63%; top:35%; animation-delay:-1.7s; }
+  .d3 { left:83%; top:57%; animation-delay:-2.8s; }
+  .floor-line {
+    position:absolute; left:0; right:0; bottom:0; height:13%;
+    background:linear-gradient(180deg,#5c332d,#24171d);
+    border-top:5px solid #170f17;
+    box-shadow:0 -8px 20px rgba(255,114,39,.12);
+  }
+  /* LOWER: display-safe landing zone for the physical figure */
+  .lower {
+    background:
+      radial-gradient(ellipse at 50% 40%,rgba(255,132,39,.13),transparent 50%),
+      linear-gradient(180deg,#30201d,#1b1518 80%);
+  }
+  .rock-back {
+    position:absolute; inset:0;
+    background:
+      linear-gradient(155deg,transparent 0 19%,rgba(0,0,0,.24) 20% 21%,transparent 22%),
+      linear-gradient(25deg,transparent 0 35%,rgba(0,0,0,.2) 36% 37%,transparent 38%);
+    opacity:.8;
+  }
+  .ground {
+    position:absolute; left:-5%; right:-5%; bottom:-7%; height:64%;
+    transform-origin:50% 55%; animation:groundHeave 5.8s cubic-bezier(.16,.72,.2,1) infinite;
+    background:
+      repeating-linear-gradient(8deg,transparent 0 36px,rgba(9,7,8,.22) 37px 40px),
+      linear-gradient(180deg,#705044 0%,#4b342f 23%,#302326 100%);
+    clip-path:polygon(0 13%,8% 8%,17% 12%,25% 4%,36% 10%,47% 2%,58% 11%,70% 5%,82% 12%,92% 6%,100% 12%,100% 100%,0 100%);
+    border-top:4px solid #a16a4a;
+  }
+  .fracture-svg {
+    position:absolute; left:50%; top:59%; width:min(96vw,610px);
+    height:auto; aspect-ratio:1; overflow:visible;
+    transform:translate(-50%,-50%);
+    pointer-events:none;
+  }
+  .crack-edge, .crack-dark {
+    stroke-dasharray:1; stroke-dashoffset:1;
+    animation:drawCrack var(--dur) cubic-bezier(.15,.7,.25,1) var(--delay) forwards,
+              fadeCrack 5.8s ease-in-out calc(var(--delay) + 2.2s) infinite;
+  }
+  .crack-edge { stroke:#d66b32; opacity:.62; }
+  .crack-dark { stroke:#120c10; opacity:.98; }
+  .fracture-flare {
+    opacity:0;
+    animation:flarePulse 5.8s ease-out infinite;
+  }
+  .impact-scar {
+    fill:#130c10; stroke:#f18a38; stroke-width:2;
+    opacity:0; filter:drop-shadow(0 0 7px rgba(255,119,37,.8));
+    animation:scarPulse 5.8s ease-out infinite;
+  }
+  .crack-glow {
+    position:absolute; left:50%; top:59%; width:min(84vw,520px); aspect-ratio:1;
+    transform:translate(-50%,-50%);
+    background:radial-gradient(circle,rgba(255,99,22,.32) 0%,rgba(255,104,24,.12) 25%,transparent 68%);
+    filter:blur(17px); opacity:0; animation:underGlow 5.8s ease-in-out infinite;
+  }
+  .impact {
+    position:absolute; left:50%; top:59%; width:12px; height:12px;
+    border:2px solid #ffc16c; border-radius:50%; transform:translate(-50%,-50%);
+    opacity:0; animation:impact 5.8s ease-out infinite;
+  }
+  .pebble {
+    position:absolute; width:6px; height:5px; background:#a97855;
+    border:1px solid #30201e; border-radius:2px;
+    animation:pebble 3.8s ease-in-out infinite;
+  }
+  .pebble.one { left:23%; top:51%; } .pebble.two { left:72%; top:56%; animation-delay:1.3s; }
+  .pebble.three { left:34%; top:70%; animation-delay:2.2s; }
+  .figure-zone {
+    position:absolute; left:50%; top:27%; transform:translateX(-50%);
+    width:min(42%,220px); height:26%;
+    border-radius:50%;
+    background:radial-gradient(ellipse,rgba(255,180,100,.08),transparent 72%);
+  }
+  .edge-shade { position:absolute; inset:0; pointer-events:none; box-shadow:inset 0 0 35px rgba(0,0,0,.42); }
+
+  .shock-ring{position:absolute;left:50%;top:59%;width:22px;height:22px;border:3px solid rgba(255,190,111,.9);border-radius:50%;transform:translate(-50%,-50%) scale(.2);opacity:0;box-shadow:0 0 14px rgba(255,117,42,.65);animation:shockRing 5.8s cubic-bezier(.12,.72,.18,1) infinite;pointer-events:none}.ring-two{animation-delay:.12s;border-width:2px}.ring-three{animation-delay:.26s;border-width:1px}
+  .ground-flash{position:absolute;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse at 50% 59%,rgba(255,220,160,.65),rgba(255,110,35,.22) 20%,transparent 58%);mix-blend-mode:screen;animation:groundFlash 5.8s ease-out infinite}
+  .flying-rock{position:absolute;left:50%;top:59%;width:var(--w);height:var(--h);background:linear-gradient(135deg,#c08a61,#594039 65%,#21191b);border:1px solid rgba(20,12,14,.8);clip-path:polygon(18% 0,100% 23%,76% 100%,0 72%);opacity:0;transform:translate(-50%,-50%);animation:rockBurst 5.8s cubic-bezier(.12,.7,.2,1) var(--delay) infinite;pointer-events:none}
+  .rock-a{--w:18px;--h:13px;--dx:-118px;--dy:-74px;--rot:145deg;--delay:.08s}.rock-b{--w:13px;--h:19px;--dx:126px;--dy:-88px;--rot:220deg;--delay:.14s}.rock-c{--w:22px;--h:15px;--dx:-86px;--dy:92px;--rot:275deg;--delay:.2s}.rock-d{--w:12px;--h:10px;--dx:92px;--dy:112px;--rot:95deg;--delay:.26s}.rock-e{--w:9px;--h:8px;--dx:34px;--dy:-132px;--rot:185deg;--delay:.32s}
+  @keyframes wallDrift{from{background-position:0 0,0 0}to{background-position:96px 0,0 60px}}
+  @keyframes pipeBreathe{0%,100%{filter:brightness(1);transform:translateY(0)}50%{filter:brightness(1.22);transform:translateY(-4px)}}
+  @keyframes pipeShine{0%,18%{left:-35%;opacity:0}30%{opacity:.8}68%,100%{left:125%;opacity:0}}
+  @keyframes platformTravelA{0%,100%{margin-left:0}50%{margin-left:34px}}
+  @keyframes platformTravelB{0%,100%{margin-right:0}50%{margin-right:28px}}
+  @keyframes platformTilt{0%,100%{rotate:0deg}50%{rotate:2deg}}
+  @keyframes lowerJolt{0%,16%,100%{transform:translate(0,0)}18%{transform:translate(-3px,2px)}19%{transform:translate(4px,-2px)}20%{transform:translate(-3px,-1px)}21%{transform:translate(2px,2px)}23%{transform:translate(0,0)}}
+  @keyframes groundHeave{0%,15%,100%{transform:translateY(0) scale(1)}18%{transform:translateY(5px) scale(1.012)}21%{transform:translateY(-3px) scale(1.006)}27%,62%{transform:translateY(0) scale(1)}}
+  @keyframes shockRing{0%,14%{opacity:0;transform:translate(-50%,-50%) scale(.2)}18%{opacity:.95}48%{opacity:0;transform:translate(-50%,-50%) scale(15)}100%{opacity:0;transform:translate(-50%,-50%) scale(15)}}
+  @keyframes groundFlash{0%,15%,100%{opacity:0}18%{opacity:.95}21%{opacity:.18}24%{opacity:.62}32%{opacity:0}}
+  @keyframes rockBurst{0%,15%{opacity:0;transform:translate(-50%,-50%) scale(.2) rotate(0)}18%{opacity:1}38%{opacity:1;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1) rotate(var(--rot))}58%,100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy) + 35px)) scale(.72) rotate(calc(var(--rot) + 80deg))}}
+  @keyframes floatA { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-27px)} }
+  @keyframes floatB { 0%,100%{transform:translateY(0)} 50%{transform:translateY(22px)} }
+  @keyframes floatC { 0%,100%{translate:0 0} 50%{translate:0 -17px} }
+  @keyframes coin { from{transform:scaleX(.55)} to{transform:scaleX(1)} }
+  @keyframes glow { from{opacity:.45} to{opacity:1} }
+  @keyframes dust { 0%{transform:translate(0,18px);opacity:0} 25%{opacity:.8} 100%{transform:translate(20px,-42px);opacity:0} }
+  @keyframes drawCrack { to { stroke-dashoffset:0; } }
+  @keyframes fadeCrack {
+    0%,72% { opacity:1; }
+    90%,100% { opacity:0; }
+  }
+  @keyframes flarePulse {
+    0%,12%,80%,100% { opacity:0; transform:scale(.3); }
+    24%,55% { opacity:1; transform:scale(1.2); }
+  }
+  @keyframes scarPulse {
+    0%,15%,82%,100% { opacity:0; transform:scale(.5); }
+    28%,62% { opacity:1; transform:scale(1); }
+  }
+  @keyframes underGlow { 0%,10%,82%,100%{opacity:0} 27%,65%{opacity:.75} }
+  @keyframes impact { 0%,13%{opacity:0;scale:.2} 25%{opacity:.9;scale:1.2} 48%,100%{opacity:0;scale:3.4} }
+  @keyframes pebble { 0%,18%,100%{transform:translate(0,0);opacity:0} 25%{opacity:1} 55%{transform:translate(16px,-22px) rotate(130deg);opacity:.8} 75%{transform:translate(22px,5px) rotate(240deg);opacity:0} }
+  @media (prefers-reduced-motion: reduce) {
+    *,*::before,*::after { animation:none !important; }
+    .crack-edge,.crack-dark { stroke-dashoffset:0; opacity:1; }
+    .fracture-flare,.impact-scar { opacity:.7; }
+  }
+
+/* === 2026-12-15: vivid platform-game animation pass === */
+.upper{background:linear-gradient(180deg,#182b53 0%,#315b83 48%,#9a603e 100%);}
+.cave-glow{background:radial-gradient(ellipse at 50% 78%,rgba(255,221,111,.26),transparent 62%);}
+.brick-wall{opacity:.22;background-image:linear-gradient(90deg,transparent 0 30px,rgba(20,20,40,.5) 31px 33px,transparent 34px),linear-gradient(0deg,transparent 0 27px,rgba(20,20,40,.45) 28px 30px,transparent 31px);background-size:64px 48px;}
+.ceiling{height:24px;top:0;background:repeating-linear-gradient(90deg,#4b2a26 0 30px,#8d4b32 30px 34px);border-bottom:4px solid #291b25;}
+.platform{border-radius:2px;border:3px solid #62311f;background:repeating-linear-gradient(90deg,#d66a2e 0 20px,#f49a3d 20px 23px);box-shadow:inset 0 3px #ffd27a,0 5px #69301e,0 9px 0 #281a22;}
+.pipe{background:linear-gradient(90deg,#08713b,#25c45c 25%,#0e8a43 70%,#07532d);border-color:#073d2a;box-shadow:inset 8px 0 rgba(255,255,255,.2),0 8px 0 #064326,0 12px 18px #111;}
+.pipe:before{background:linear-gradient(90deg,#0c8748,#40df70,#0a783d);border-color:#073d2a;}
+.coin{width:19px;height:25px;border:3px solid #a95d0b;background:linear-gradient(90deg,#f5a900,#fff27a,#f5a900);box-shadow:0 0 0 2px #5b3414,0 0 15px #ffe66c;}
+.brick{border:3px solid #63311f;background:repeating-linear-gradient(0deg,#b84e27 0 12px,#df7735 12px 15px);box-shadow:inset 2px 2px #f4a05a,3px 4px 0 #3a211c;}
+.floor-line{height:20%;background:repeating-linear-gradient(90deg,#a64c29 0 28px,#71331f 28px 31px),linear-gradient(#a64c29,#54251e);border-top:5px solid #e18a42;}
+/* scrolling clouds, bouncing question block, collectible coins and a tiny original hero */
+.sky-cloud{position:absolute;z-index:1;width:58px;height:17px;background:#fff4d5;border:3px solid #344c70;border-radius:12px;box-shadow:12px -10px 0 -2px #fff4d5,25px -7px 0 -1px #fff4d5;animation:cloudSlide 13s linear infinite;}
+.cloud-a{left:-70px;top:13%;}.cloud-b{left:65%;top:30%;transform:scale(.72);animation-duration:18s;animation-delay:-8s;}
+.qblock{position:absolute;z-index:5;left:43%;top:37%;width:34px;height:34px;border:3px solid #9a5717;border-radius:3px;background:linear-gradient(135deg,#ffe66a,#f6a91c 70%);box-shadow:inset 3px 3px #fff0a4,3px 4px #61351c,0 0 12px #ffd45a;display:grid;place-items:center;color:#fff8c5;font:bold 26px Georgia;text-shadow:2px 2px #9a5717;animation:qBounce 2.8s ease-in-out infinite;}
+.qblock:after{content:"";position:absolute;inset:4px;border:1px dashed rgba(133,70,15,.55);}
+.coin-pop{position:absolute;z-index:4;left:47%;top:35%;width:13px;height:19px;border:2px solid #9a5a0b;border-radius:50%;background:linear-gradient(90deg,#e99509,#fff18a,#e99509);animation:coinPop 2.8s ease-out infinite;}
+.hero{position:absolute;z-index:7;left:27%;bottom:19%;width:28px;height:38px;image-rendering:pixelated;animation:heroHop 3.6s steps(1,end) infinite;filter:drop-shadow(3px 4px 0 rgba(0,0,0,.35));}
+.hero .cap{position:absolute;left:3px;top:0;width:22px;height:8px;background:#e63224;border:2px solid #641c20;box-shadow:5px 5px 0 -1px #e63224;}
+.hero .face{position:absolute;left:7px;top:8px;width:16px;height:12px;background:#f5b36d;border:2px solid #6a3825;}
+.hero .moustache{position:absolute;left:8px;top:17px;width:13px;height:4px;background:#54291e;}
+.hero .body{position:absolute;left:5px;top:20px;width:20px;height:12px;background:#2474cf;border:2px solid #183e70;}
+.hero .overall{position:absolute;left:10px;top:21px;width:9px;height:8px;background:#f2bd38;border-left:2px solid #183e70;border-right:2px solid #183e70;}
+.hero .shoe{position:absolute;left:3px;bottom:0;width:11px;height:6px;background:#71351f;border:2px solid #3b211b;box-shadow:12px 0 #71351f;}
+.upper-spark{position:absolute;z-index:6;width:5px;height:5px;background:#fff6a4;box-shadow:0 0 9px #ffe56b;animation:sparkFloat 2.4s ease-in-out infinite;}
+.spark-a{left:17%;top:43%;}.spark-b{left:76%;top:25%;animation-delay:-1.1s;}.spark-c{left:58%;top:64%;animation-delay:-.5s;}
+.upper .dust{background:#ffe39a;box-shadow:0 0 8px #ffb63c;}
+/* Lower half: more readable arcade-earth palette and layered ground movement */
+.lower{background:linear-gradient(180deg,#476d8b 0%,#b17a4b 37%,#68402d 100%);}
+.rock-back{opacity:.35;background:radial-gradient(ellipse at 18% 30%,#e3b36d 0 8%,transparent 9%),radial-gradient(ellipse at 82% 22%,#dca15c 0 10%,transparent 11%),linear-gradient(155deg,transparent 0 19%,rgba(35,24,20,.35) 20% 21%,transparent 22%);}
+.ground{height:69%;background:repeating-linear-gradient(0deg,transparent 0 31px,rgba(30,15,10,.22) 32px 35px),repeating-linear-gradient(90deg,rgba(255,194,112,.13) 0 34px,transparent 34px 68px),linear-gradient(180deg,#b96e38 0%,#8a492b 36%,#4c2c25 100%);border-top:6px solid #f0a45b;box-shadow:0 -8px 0 #6c3929,0 -15px 20px rgba(0,0,0,.28);}
+.crack-glow{background:radial-gradient(circle,rgba(255,223,111,.55) 0%,rgba(255,128,35,.25) 28%,transparent 70%);filter:blur(12px);}
+.crack-edge{stroke:#ffd16a;opacity:.95;}.crack-dark{stroke:#24130f;opacity:1;}
+.fracture-svg{width:min(110vw,700px);top:57%;filter:drop-shadow(0 4px 0 rgba(0,0,0,.3));}
+.shock-ring{border-color:rgba(255,236,156,.95);border-width:4px;box-shadow:0 0 18px #ff9b32,0 0 34px rgba(255,214,102,.6);}
+.ground-flash{background:radial-gradient(ellipse at 50% 57%,rgba(255,247,192,.85),rgba(255,145,47,.34) 22%,transparent 62%);}
+.flying-rock{background:linear-gradient(135deg,#f0b36b,#a65c36 60%,#4a2922);border:2px solid #48291e;box-shadow:2px 3px 0 rgba(35,18,12,.5);}
+.figure-zone{background:radial-gradient(ellipse,rgba(255,221,148,.2),transparent 72%);}
+/* Dust clouds rise from the fissures in several delayed waves */
+.dust-puff{position:absolute;z-index:8;left:50%;top:58%;width:18px;height:13px;border-radius:50%;background:#e5b37b;filter:blur(1px);opacity:0;box-shadow:-12px 2px 0 -2px #d69b63,12px 0 0 -1px #f0c58b;animation:puffRise 5.8s ease-out infinite;pointer-events:none;}
+.puff-b{animation-delay:.18s;transform:translateX(-45px) scale(.7)}.puff-c{animation-delay:.34s;transform:translateX(48px) scale(.8)}.puff-d{animation-delay:.52s;transform:translateX(-80px) scale(.6)}
+.ground-chip{position:absolute;z-index:5;bottom:18%;width:25px;height:12px;background:linear-gradient(135deg,#e6a15a,#8a482b);border:2px solid #4a2920;clip-path:polygon(0 30%,75% 0,100% 75%,25% 100%);opacity:0;animation:ledgeKick 5.8s cubic-bezier(.15,.7,.2,1) infinite;}
+.chip-left{left:18%;--kick:-25px;}.chip-right{right:17%;--kick:28px;animation-delay:.16s;}
+@keyframes cloudSlide{from{translate:0 0}to{translate:calc(100vw + 150px) 0}}
+@keyframes qBounce{0%,78%,100%{translate:0 0}82%{translate:0 -13px}88%{translate:0 0}92%{translate:0 -4px}96%{translate:0 0}}
+@keyframes coinPop{0%,78%,100%{opacity:0;transform:translateY(8px) scaleY(.3)}82%{opacity:1;transform:translateY(-28px) scaleY(1)}90%{opacity:1;transform:translateY(-44px) scaleY(.8)}96%{opacity:0;transform:translateY(-60px) scaleY(.2)}}
+@keyframes heroHop{0%,100%{translate:0 0}18%{translate:0 -5px}22%{translate:0 0}42%{translate:0 -18px}50%{translate:0 0}72%{translate:0 -8px}78%{translate:0 0}}
+@keyframes sparkFloat{0%,100%{opacity:.15;translate:0 5px}50%{opacity:1;translate:8px -12px}}
+@keyframes puffRise{0%,14%,100%{opacity:0;transform:translate(-50%,0) scale(.3)}20%{opacity:.7}42%{opacity:.45;transform:translate(calc(-50% + var(--drift,20px)),-48px) scale(2.2)}65%{opacity:0;transform:translate(calc(-50% + var(--drift,20px)),-72px) scale(2.8)}}
+@keyframes ledgeKick{0%,15%,100%{opacity:0;transform:translate(0,0) rotate(0)}19%{opacity:1;transform:translate(var(--kick),-18px) rotate(35deg)}34%{opacity:1;transform:translate(calc(var(--kick)*1.8),-5px) rotate(95deg)}52%{opacity:0;transform:translate(calc(var(--kick)*2),18px) rotate(150deg)}}
+@media(max-height:500px){.hero{scale:.78;bottom:18%}.qblock{scale:.8}.fracture-svg{width:min(90vh,560px)}}
+
+
+/* === Fresh central-impact ground fracture animation === */
+.lower{
+  isolation:isolate; overflow:hidden;
+  background:
+    radial-gradient(ellipse at 50% 52%,rgba(177,105,61,.38),transparent 48%),
+    linear-gradient(180deg,#332522 0%,#50352d 38%,#261d1d 100%);
+}
+.new-underground-ground{
+  position:absolute; inset:0;
+  background:
+    radial-gradient(ellipse at 50% 50%,rgba(193,126,76,.20),transparent 62%),
+    repeating-linear-gradient(0deg,rgba(20,12,12,.12) 0 2px,transparent 2px 19px),
+    repeating-linear-gradient(90deg,rgba(25,14,12,.09) 0 3px,transparent 3px 31px),
+    linear-gradient(180deg,#8a5b3f 0%,#684431 45%,#392927 100%);
+  animation: ground-rumble 6.8s ease-in-out infinite;
+}
+.ground-grain{
+  position:absolute; inset:0; opacity:.36; pointer-events:none;
+  background:
+    radial-gradient(ellipse at 18% 28%,rgba(226,167,105,.22) 0 1px,transparent 2px),
+    radial-gradient(ellipse at 76% 72%,rgba(15,8,8,.35) 0 2px,transparent 3px),
+    radial-gradient(ellipse at 42% 84%,rgba(228,164,101,.16) 0 1px,transparent 2px);
+  background-size:43px 37px,57px 49px,61px 53px;
+}
+.new-fractures{
+  position:absolute; inset:-4% -4%; width:108%; height:108%;
+  overflow:visible; pointer-events:none;
+}
+.crack-rim,.crack-core{
+  stroke-dasharray:1; stroke-dashoffset:1;
+  animation: fracture-draw 6.8s cubic-bezier(.15,.72,.22,1) var(--d) infinite;
+}
+.crack-rim{stroke:#d28a51;opacity:.9;filter:drop-shadow(0 0 2px rgba(245,154,79,.5));}
+.crack-core{stroke:#211516;opacity:.98;}
+.center-crack{
+  fill:none;stroke:#211414;stroke-width:4.5;stroke-linecap:round;
+  stroke-dasharray:1;stroke-dashoffset:1;
+  animation: fracture-draw 6.8s cubic-bezier(.1,.65,.2,1) var(--d) infinite;
+}
+.impact-bloom{
+  opacity:0; transform-origin:300px 300px;
+  animation: impact-bloom 6.8s ease-out infinite;
+}
+.impact-dust-halo{
+  position:absolute;left:50%;top:50%;width:12%;aspect-ratio:1;
+  border-radius:50%;transform:translate(-50%,-50%);
+  background:radial-gradient(circle,rgba(255,198,120,.9),rgba(216,103,43,.48) 35%,transparent 72%);
+  opacity:0;animation: impact-halo 6.8s ease-out infinite;
+}
+.impact-core{
+  position:absolute;left:50%;top:50%;width:7px;height:7px;border-radius:50%;
+  background:#ffe0a0;box-shadow:0 0 12px 7px rgba(255,159,73,.8);
+  transform:translate(-50%,-50%) scale(.2);opacity:0;
+  animation: core-hit 6.8s ease-out infinite;
+}
+.impact-rocks{fill:url(#rockFace);stroke:#30201d;stroke-width:3;opacity:0;transform-origin:300px 300px;animation: core-rocks 6.8s ease-out infinite;}
+.dust-cloud{
+  position:absolute;left:50%;top:50%;width:23%;height:15%;
+  border-radius:50%;background:radial-gradient(ellipse,rgba(202,151,108,.68),rgba(143,96,69,.34) 48%,transparent 73%);
+  filter:blur(7px);opacity:0;transform:translate(-50%,-50%) scale(.25);
+  animation:dust-expand 6.8s ease-out infinite;
+}
+.dust-b{animation-delay:.12s; margin-left:-9%;margin-top:-5%;width:28%}
+.dust-c{animation-delay:.2s;margin-left:10%;margin-top:5%;width:25%}
+.dust-d{animation-delay:.28s;margin-left:1%;margin-top:-10%;width:20%}
+.debris{
+  position:absolute;left:50%;top:50%;width:15px;height:11px;
+  background:linear-gradient(135deg,#c18a5d,#704632 60%,#352523);
+  border:1px solid #2b1b19;clip-path:polygon(18% 0,100% 24%,76% 100%,0 69%);
+  opacity:0;transform:translate(-50%,-50%);
+  animation:debris-flight 6.8s cubic-bezier(.15,.65,.25,1) infinite;
+}
+.debris-a{--x:-34vw;--y:-22vh;--r:150deg;animation-delay:.2s}
+.debris-b{--x:31vw;--y:-24vh;--r:230deg;animation-delay:.28s;width:19px;height:14px}
+.debris-c{--x:-29vw;--y:18vh;--r:280deg;animation-delay:.35s;width:12px;height:9px}
+.debris-d{--x:36vw;--y:16vh;--r:120deg;animation-delay:.42s;width:17px;height:12px}
+.debris-e{--x:5vw;--y:-31vh;--r:310deg;animation-delay:.48s;width:10px;height:8px}
+.debris-f{--x:-7vw;--y:30vh;--r:190deg;animation-delay:.55s;width:13px;height:10px}
+.ground-shock{
+  position:absolute;left:50%;top:50%;width:9%;height:9%;
+  border:3px solid rgba(246,180,111,.8);border-radius:50%;
+  transform:translate(-50%,-50%) scale(.2);opacity:0;
+  animation: shock-expansion 6.8s ease-out infinite;
+}
+@keyframes fracture-draw{
+  0%,7%{stroke-dashoffset:1;opacity:0}
+  9%{opacity:1}
+  48%,68%{stroke-dashoffset:0;opacity:1}
+  82%,100%{stroke-dashoffset:0;opacity:0}
+}
+@keyframes impact-bloom{
+  0%,8%,100%{opacity:0;transform:scale(.15)}
+  12%{opacity:1;transform:scale(1.05)}
+  25%{opacity:.55;transform:scale(1.8)}
+  46%,80%{opacity:0;transform:scale(2.2)}
+}
+@keyframes impact-halo{
+  0%,8%,100%{opacity:0;width:8%}
+  13%{opacity:1;width:22%}
+  34%{opacity:.2;width:75%}
+  48%,80%{opacity:0;width:95%}
+}
+@keyframes core-hit{
+  0%,8%,100%{opacity:0;transform:translate(-50%,-50%) scale(.2)}
+  12%{opacity:1;transform:translate(-50%,-50%) scale(1.6)}
+  20%,35%{opacity:.35;transform:translate(-50%,-50%) scale(.7)}
+  42%,80%{opacity:0;transform:translate(-50%,-50%) scale(.2)}
+}
+@keyframes core-rocks{
+  0%,10%,100%{opacity:0;transform:scale(.25) rotate(0)}
+  16%{opacity:1;transform:scale(1) rotate(0)}
+  34%{opacity:.95;transform:scale(1.16) rotate(8deg)}
+  56%,80%{opacity:0;transform:scale(1.3) rotate(15deg)}
+}
+@keyframes dust-expand{
+  0%,10%,100%{opacity:0;transform:translate(-50%,-50%) scale(.2)}
+  22%{opacity:.8}
+  46%{opacity:.52;transform:translate(-50%,-50%) scale(2.8)}
+  65%,80%{opacity:0;transform:translate(-50%,-50%) scale(3.5)}
+}
+@keyframes debris-flight{
+  0%,12%,100%{opacity:0;transform:translate(-50%,-50%) scale(.2) rotate(0)}
+  18%{opacity:1}
+  42%{opacity:1;transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(1) rotate(var(--r))}
+  62%,80%{opacity:0;transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y) + 30px)) scale(.65) rotate(calc(var(--r) + 90deg))}
+}
+@keyframes shock-expansion{
+  0%,10%,100%{opacity:0;transform:translate(-50%,-50%) scale(.2)}
+  16%{opacity:.85}
+  42%{opacity:0;transform:translate(-50%,-50%) scale(11)}
+}
+@keyframes ground-rumble{
+  0%,12%,100%{transform:translateY(0)}
+  15%{transform:translateY(3px)}
+  19%{transform:translateY(-4px)}
+  24%{transform:translateY(2px)}
+  31%,75%{transform:translateY(0)}
+}
+@media(prefers-reduced-motion:reduce){
+  .crack-rim,.crack-core,.center-crack,.impact-bloom,.impact-dust-halo,.impact-core,
+  .impact-rocks,.dust-cloud,.debris,.ground-shock,.new-underground-ground{animation:none!important}
+  .crack-rim,.crack-core,.center-crack{stroke-dashoffset:0;opacity:1}
+}
+
+</style>
+</head>
+<body>
+<main class="stage" aria-label="Underground drill stage">
+  <section class="upper" aria-label="Underground platform scene">
+    <div class="cave-glow"></div><div class="brick-wall"></div><div class="ceiling"></div>
+    <div class="pipe"></div>
+    <div class="platform p1"></div><div class="platform p2"></div><div class="platform p3"></div>
+    <div class="coin"></div>
+    <div class="brick b1"></div><div class="brick b2"></div><div class="brick b3"></div><div class="brick b4"></div>
+    <i class="dust d1"></i><i class="dust d2"></i><i class="dust d3"></i>
+    <div class="sky-cloud cloud-a"></div><div class="sky-cloud cloud-b"></div>
+    <div class="qblock">?</div><div class="coin-pop"></div>
+    <i class="upper-spark spark-a"></i><i class="upper-spark spark-b"></i><i class="upper-spark spark-c"></i>
+    <div class="floor-line"></div><div class="edge-shade"></div>
+  </section>
+  <section class="lower" aria-label="Ground breaking outward from a central impact">
+  <div class="new-underground-ground"></div>
+  <div class="ground-grain"></div>
+  <div class="impact-dust-halo"></div>
+  <div class="impact-core"></div>
+  <svg class="new-fractures" viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <radialGradient id="impactHeat">
+        <stop offset="0" stop-color="#ffd08a" stop-opacity=".95"/>
+        <stop offset=".22" stop-color="#e97835" stop-opacity=".55"/>
+        <stop offset="1" stop-color="#a33f20" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="rockFace" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#c58a5b"/><stop offset=".48" stop-color="#754936"/><stop offset="1" stop-color="#382725"/>
+      </linearGradient>
+    </defs>
+    <circle class="impact-bloom" cx="300" cy="300" r="76" fill="url(#impactHeat)"/>
+    <g class="central-fractures"><path class="center-crack" pathLength="1" d="M300,300 L314,294" style="--d:0.00s"/><path class="center-crack" pathLength="1" d="M300,300 L291,315" style="--d:0.04s"/><path class="center-crack" pathLength="1" d="M300,300 L306,317" style="--d:0.09s"/><path class="center-crack" pathLength="1" d="M300,300 L286,294" style="--d:0.14s"/><path class="center-crack" pathLength="1" d="M300,300 L309,282" style="--d:0.18s"/><path class="center-crack" pathLength="1" d="M300,300 L279,307" style="--d:0.22s"/><path class="center-crack" pathLength="1" d="M300,300 L319,307" style="--d:0.27s"/><path class="center-crack" pathLength="1" d="M300,300 L294,281" style="--d:0.32s"/></g>
+    <g class="radial-fractures" fill="none" stroke-linecap="round" stroke-linejoin="bevel"><path class="crack-rim" pathLength="1" d="M300.0,300.0 L320.0,299.5" stroke-width="10.2" style="--d:0.38s"/><path class="crack-core" pathLength="1" d="M300.0,300.0 L320.0,299.5" stroke-width="7.2" style="--d:0.38s"/><path class="crack-rim" pathLength="1" d="M320.0,299.5 L344.0,298.3" stroke-width="10.9" style="--d:0.50s"/><path class="crack-core" pathLength="1" d="M320.0,299.5 L344.0,298.3" stroke-width="7.9" style="--d:0.50s"/><path class="crack-rim" pathLength="1" d="M344.0,298.3 L370.9,296.7" stroke-width="11.4" style="--d:0.64s"/><path class="crack-core" pathLength="1" d="M344.0,298.3 L370.9,296.7" stroke-width="8.4" style="--d:0.64s"/><path class="crack-rim" pathLength="1" d="M370.9,296.7 L401.0,297.1" stroke-width="8.3" style="--d:0.79s"/><path class="crack-core" pathLength="1" d="M370.9,296.7 L401.0,297.1" stroke-width="5.3" style="--d:0.79s"/><path class="crack-rim" pathLength="1" d="M401.0,297.1 L434.0,296.9" stroke-width="8.6" style="--d:0.95s"/><path class="crack-core" pathLength="1" d="M401.0,297.1 L434.0,296.9" stroke-width="5.6" style="--d:0.95s"/><path class="crack-rim" pathLength="1" d="M434.0,296.9 L469.8,292.1" stroke-width="8.7" style="--d:1.13s"/><path class="crack-core" pathLength="1" d="M434.0,296.9 L469.8,292.1" stroke-width="5.7" style="--d:1.13s"/><path class="crack-rim" pathLength="1" d="M469.8,292.1 L508.8,290.3" stroke-width="6.4" style="--d:1.33s"/><path class="crack-core" pathLength="1" d="M469.8,292.1 L508.8,290.3" stroke-width="3.4" style="--d:1.33s"/><path class="crack-rim" pathLength="1" d="M508.8,290.3 L551.0,295.5" stroke-width="6.3" style="--d:1.54s"/><path class="crack-core" pathLength="1" d="M508.8,290.3 L551.0,295.5" stroke-width="3.3" style="--d:1.54s"/><path class="crack-rim" pathLength="1" d="M551.0,295.5 L594.9,292.2" stroke-width="6.0" style="--d:1.76s"/><path class="crack-core" pathLength="1" d="M551.0,295.5 L594.9,292.2" stroke-width="3.0" style="--d:1.76s"/><path class="crack-rim" pathLength="1" d="M300.0,300.0 L316.8,310.9" stroke-width="11.7" style="--d:0.38s"/><path class="crack-core" pathLength="1" d="M300.0,300.0 L316.8,310.9" stroke-width="8.7" style="--d:0.38s"/><path class="crack-rim" pathLength="1" d="M316.8,310.9 L337.0,323.8" stroke-width="12.3" style="--d:0.50s"/><path class="crack-core" pathLength="1" d="M316.8,310.9 L337.0,323.8" stroke-width="9.3" style="--d:0.50s"/><path class="crack-rim" pathLength="1" d="M337.0,323.8 L359.1,339.4" stroke-width="8.9" style="--d:0.64s"/><path class="crack-core" pathLength="1" d="M337.0,323.8 L359.1,339.4" stroke-width="5.9" style="--d:0.64s"/><path class="crack-rim" pathLength="1" d="M359.1,339.4 L384.2,355.8" stroke-width="9.4" style="--d:0.79s"/><path class="crack-core" pathLength="1" d="M359.1,339.4 L384.2,355.8" stroke-width="6.4" style="--d:0.79s"/><path class="crack-rim" pathLength="1" d="M384.2,355.8 L413.2,371.7" stroke-width="9.6" style="--d:0.95s"/><path class="crack-core" pathLength="1" d="M384.2,355.8 L413.2,371.7" stroke-width="6.6" style="--d:0.95s"/><path class="crack-rim" pathLength="1" d="M413.2,371.7 L442.7,392.3" stroke-width="7.0" style="--d:1.13s"/><path class="crack-core" pathLength="1" d="M413.2,371.7 L442.7,392.3" stroke-width="4.0" style="--d:1.13s"/><path class="crack-rim" pathLength="1" d="M442.7,392.3 L472.9,417.5" stroke-width="7.1" style="--d:1.33s"/><path class="crack-core" pathLength="1" d="M442.7,392.3 L472.9,417.5" stroke-width="4.1" style="--d:1.33s"/><path class="crack-rim" pathLength="1" d="M472.9,417.5 L510.1,437.3" stroke-width="6.9" style="--d:1.54s"/><path class="crack-core" pathLength="1" d="M472.9,417.5 L510.1,437.3" stroke-width="3.9" style="--d:1.54s"/><path class="crack-rim" pathLength="1" d="M510.1,437.3 L550.4,456.0" stroke-width="5.1" style="--d:1.76s"/><path class="crack-core" pathLength="1" d="M510.1,437.3 L550.4,456.0" stroke-width="2.1" style="--d:1.76s"/><path class="crack-rim" pathLength="1" d="M300.0,300.0 L310.7,316.9" stroke-width="13.2" style="--d:0.38s"/><path class="crack-core" pathLength="1" d="M300.0,300.0 L310.7,316.9" stroke-width="10.2" style="--d:0.38s"/><path class="crack-rim" pathLength="1" d="M310.7,316.9 L323.0,337.5" stroke-width="9.6" style="--d:0.50s"/><path class="crack-core" pathLength="1" d="M310.7,316.9 L323.0,337.5" stroke-width="6.6" style="--d:0.50s"/><path class="crack-rim" pathLength="1" d="M323.0,337.5 L337.5,360.3" stroke-width="10.2" style="--d:0.64s"/><path class="crack-core" pathLength="1" d="M323.0,337.5 L337.5,360.3" stroke-width="7.2" style="--d:0.64s"/><path class="crack-rim" pathLength="1" d="M337.5,360.3 L354.7,384.9" stroke-width="10.5" style="--d:0.79s"/><path class="crack-core" pathLength="1" d="M337.5,360.3 L354.7,384.9" stroke-width="7.5" style="--d:0.79s"/><path class="crack-rim" pathLength="1" d="M354.7,384.9 L370.8,413.8" stroke-width="7.7" style="--d:0.95s"/><path class="crack-core" pathLength="1" d="M354.7,384.9 L370.8,413.8" stroke-width="4.7" style="--d:0.95s"/><path class="crack-rim" pathLength="1" d="M370.8,413.8 L387.8,445.6" stroke-width="7.9" style="--d:1.13s"/><path class="crack-core" pathLength="1" d="M370.8,413.8 L387.8,445.6" stroke-width="4.9" style="--d:1.13s"/><path class="crack-rim" pathLength="1" d="M387.8,445.6 L412.0,476.5" stroke-width="7.8" style="--d:1.33s"/><path class="crack-core" pathLength="1" d="M387.8,445.6 L412.0,476.5" stroke-width="4.8" style="--d:1.33s"/><path class="crack-rim" pathLength="1" d="M412.0,476.5 L436.7,510.5" stroke-width="5.8" style="--d:1.54s"/><path class="crack-core" pathLength="1" d="M412.0,476.5 L436.7,510.5" stroke-width="2.8" style="--d:1.54s"/><path class="crack-rim" pathLength="1" d="M436.7,510.5 L453.1,552.2" stroke-width="5.6" style="--d:1.76s"/><path class="crack-core" pathLength="1" d="M436.7,510.5 L453.1,552.2" stroke-width="2.6" style="--d:1.76s"/><path class="crack-rim" pathLength="1" d="M300.0,300.0 L298.7,320.0" stroke-width="10.2" style="--d:0.38s"/><path class="crack-core" pathLength="1" d="M300.0,300.0 L298.7,320.0" stroke-width="7.2" style="--d:0.38s"/><path class="crack-rim" pathLength="1" d="M298.7,320.0 L297.7,343.9" stroke-width="10.9" style="--d:0.50s"/><path class="crack-core" pathLength="1" d="M298.7,320.0 L297.7,343.9" stroke-width="7.9" style="--d:0.50s"/><path class="crack-rim" pathLength="1" d="M297.7,343.9 L296.9,370.9" stroke-width="11.4" style="--d:0.64s"/><path class="crack-core" pathLength="1" d="M297.7,343.9 L296.9,370.9" stroke-width="8.4" style="--d:0.64s"/><path class="crack-rim" pathLength="1" d="M296.9,370.9 L293.8,400.8" stroke-width="8.3" style="--d:0.79s"/><path class="crack-core" pathLength="1" d="M296.9,370.9 L293.8,400.8" stroke-width="5.3" style="--d:0.79s"/><path class="crack-rim" pathLength="1" d="M293.8,400.8 L291.1,433.7" stroke-width="8.6" style="--d:0.95s"/><path class="crack-core" pathLength="1" d="M293.8,400.8 L291.1,433.7" stroke-width="5.6" style="--d:0.95s"/><path class="crack-rim" pathLength="1" d="M291.1,433.7 L292.7,469.8" stroke-width="8.7" style="--d:1.13s"/><path class="crack-core" pathLength="1" d="M291.1,433.7 L292.7,469.8" stroke-width="5.7" style="--d:1.13s"/><path class="crack-rim" pathLength="1" d="M292.7,469.8 L290.8,508.8" stroke-width="6.4" style="--d:1.33s"/><path class="crack-core" pathLength="1" d="M292.7,469.8 L290.8,508.8" stroke-width="3.4" style="--d:1.33s"/><path class="crack-rim" pathLength="1" d="M290.8,508.8 L281.9,550.3" stroke-width="6.3" style="--d:1.54s"/><path class="crack-core" pathLength="1" d="M290.8,508.8 L281.9,550.3" stroke-width="3.3" style="--d:1.54s"/><path class="crack-rim" pathLength="1" d="M281.9,550.3 L281.4,594.4" stroke-width="6.0" style="--d:1.76s"/><path class="crack-core" pathLength="1" d="M281.9,550.3 L281.4,594.4" stroke-width="3.0" style="--d:1.76s"/><path class="crack-rim" pathLength="1" d="M300.0,300.0 L290.7,317.7" stroke-width="11.7" style="--d:0.38s"/><path class="crack-core" pathLength="1" d="M300.0,300.0 L290.7,317.7" stroke-width="8.7" style="--d:0.38s"/><path class="crack-rim" pathLength="1" d="M290.7,317.7 L279.6,339.0" stroke-width="12.3" style="--d:0.50s"/><path class="crack-core" pathLength="1" d="M290.7,317.7 L279.6,339.0" stroke-width="9.3" style="--d:0.50s"/><path class="crack-rim" pathLength="1" d="M279.6,339.0 L266.1,362.4" stroke-width="8.9" style="--d:0.64s"/><path class="crack-core" pathLength="1" d="M279.6,339.0 L266.1,362.4" stroke-width="5.9" style="--d:0.64s"/><path class="crack-rim" pathLength="1" d="M266.1,362.4 L252.0,388.9" stroke-width="9.4" style="--d:0.79s"/><path class="crack-core" pathLength="1" d="M266.1,362.4 L252.0,388.9" stroke-width="6.4" style="--d:0.79s"/><path class="crack-rim" pathLength="1" d="M252.0,388.9 L238.8,419.2" stroke-width="9.6" style="--d:0.95s"/><path class="crack-core" pathLength="1" d="M252.0,388.9 L238.8,419.2" stroke-width="6.6" style="--d:0.95s"/><path class="crack-rim" pathLength="1" d="M238.8,419.2 L220.8,450.4" stroke-width="7.0" style="--d:1.13s"/><path class="crack-core" pathLength="1" d="M238.8,419.2 L220.8,450.4" stroke-width="4.0" style="--d:1.13s"/><path class="crack-rim" pathLength="1" d="M220.8,450.4 L198.6,482.7" stroke-width="7.1" style="--d:1.33s"/><path class="crack-core" pathLength="1" d="M220.8,450.4 L198.6,482.7" stroke-width="4.1" style="--d:1.33s"/><path class="crack-rim" pathLength="1" d="M198.6,482.7 L182.2,521.7" stroke-width="6.9" style="--d:1.54s"/><path class="crack-core" pathLength="1" d="M198.6,482.7 L182.2,521.7" stroke-width="3.9" style="--d:1.54s"/><path class="crack-rim" pathLength="1" d="M182.2,521.7 L167.2,563.4" stroke-width="5.1" style="--d:1.76s"/><path class="crack-core" pathLength="1" d="M182.2,521.7 L167.2,563.4" stroke-width="2.1" style="--d:1.76s"/><path class="crack-rim" pathLength="1" d="M300.0,300.0 L282.2,309.1" stroke-width="13.2" style="--d:0.38s"/><path class="crack-core" pathLength="1" d="M300.0,300.0 L282.2,309.1" stroke-width="10.2" style="--d:0.38s"/><path class="crack-rim" pathLength="1" d="M282.2,309.1 L260.6,319.5" stroke-width="9.6" style="--d:0.50s"/><path class="crack-core" pathLength="1" d="M282.2,309.1 L260.6,319.5" stroke-width="6.6" style="--d:0.50s"/><path class="crack-rim" pathLength="1" d="M260.6,319.5 L236.6,332.0" stroke-width="10.2" style="--d:0.64s"/><path class="crack-core" pathLength="1" d="M260.6,319.5 L236.6,332.0" stroke-width="7.2" style="--d:0.64s"/><path class="crack-rim" pathLength="1" d="M236.6,332.0 L210.5,346.8" stroke-width="10.5" style="--d:0.79s"/><path class="crack-core" pathLength="1" d="M236.6,332.0 L210.5,346.8" stroke-width="7.5" style="--d:0.79s"/><path class="crack-rim" pathLength="1" d="M210.5,346.8 L180.3,360.3" stroke-width="7.7" style="--d:0.95s"/><path class="crack-core" pathLength="1" d="M210.5,346.8 L180.3,360.3" stroke-width="4.7" style="--d:0.95s"/><path class="crack-rim" pathLength="1" d="M180.3,360.3 L147.1,374.3" stroke-width="7.9" style="--d:1.13s"/><path class="crack-core" pathLength="1" d="M180.3,360.3 L147.1,374.3" stroke-width="4.9" style="--d:1.13s"/><path class="crack-rim" pathLength="1" d="M147.1,374.3 L114.2,395.7" stroke-width="7.8" style="--d:1.33s"/><path class="crack-core" pathLength="1" d="M147.1,374.3 L114.2,395.7" stroke-width="4.8" style="--d:1.33s"/><path class="crack-rim" pathLength="1" d="M114.2,395.7 L78.0,417.2" stroke-width="5.8" style="--d:1.54s"/><path class="crack-core" pathLength="1" d="M114.2,395.7 L78.0,417.2" stroke-width="2.8" style="--d:1.54s"/><path class="crack-rim" pathLength="1" d="M78.0,417.2 L35.0,429.7" stroke-width="5.6" style="--d:1.76s"/><path class="crack-core" pathLength="1" d="M78.0,417.2 L35.0,429.7" stroke-width="2.6" style="--d:1.76s"/><path class="crack-rim" pathLength="1" d="M300.0,300.0 L280.0,300.5" stroke-width="10.2" style="--d:0.38s"/><path class="crack-core" pathLength="1" d="M300.0,300.0 L280.0,300.5" stroke-width="7.2" style="--d:0.38s"/><path class="crack-rim" pathLength="1" d="M280.0,300.5 L256.0,301.7" stroke-width="10.9" style="--d:0.50s"/><path class="crack-core" pathLength="1" d="M280.0,300.5 L256.0,301.7" stroke-width="7.9" style="--d:0.50s"/><path class="crack-rim" pathLength="1" d="M256.0,301.7 L229.1,303.2" stroke-width="11.4" style="--d:0.64s"/><path class="crack-core" pathLength="1" d="M256.0,301.7 L229.1,303.2" stroke-width="8.4" style="--d:0.64s"/><path class="crack-rim" pathLength="1" d="M229.1,303.2 L199.0,302.8" stroke-width="8.3" style="--d:0.79s"/><path class="crack-core" pathLength="1" d="M229.1,303.2 L199.0,302.8" stroke-width="5.3" style="--d:0.79s"/><path class="crack-rim" pathLength="1" d="M199.0,302.8 L166.0,303.1" stroke-width="8.6" style="--d:0.95s"/><path class="crack-core" pathLength="1" d="M199.0,302.8 L166.0,303.1" stroke-width="5.6" style="--d:0.95s"/><path class="crack-rim" pathLength="1" d="M166.0,303.1 L130.2,308.0" stroke-width="8.7" style="--d:1.13s"/><path class="crack-core" pathLength="1" d="M166.0,303.1 L130.2,308.0" stroke-width="5.7" style="--d:1.13s"/><path class="crack-rim" pathLength="1" d="M130.2,308.0 L91.2,309.6" stroke-width="6.4" style="--d:1.33s"/><path class="crack-core" pathLength="1" d="M130.2,308.0 L91.2,309.6" stroke-width="3.4" style="--d:1.33s"/><path class="crack-rim" pathLength="1" d="M91.2,309.6 L49.0,304.4" stroke-width="6.3" style="--d:1.54s"/><path class="crack-core" pathLength="1" d="M91.2,309.6 L49.0,304.4" stroke-width="3.3" style="--d:1.54s"/><path class="crack-rim" pathLength="1" d="M49.0,304.4 L5.1,308.0" stroke-width="6.0" style="--d:1.76s"/><path class="crack-core" pathLength="1" d="M49.0,304.4 L5.1,308.0" stroke-width="3.0" style="--d:1.76s"/><path class="crack-rim" pathLength="1" d="M300.0,300.0 L283.2,289.2" stroke-width="11.7" style="--d:0.38s"/><path class="crack-core" pathLength="1" d="M300.0,300.0 L283.2,289.2" stroke-width="8.7" style="--d:0.38s"/><path class="crack-rim" pathLength="1" d="M283.2,289.2 L263.0,276.2" stroke-width="12.3" style="--d:0.50s"/><path class="crack-core" pathLength="1" d="M283.2,289.2 L263.0,276.2" stroke-width="9.3" style="--d:0.50s"/><path class="crack-rim" pathLength="1" d="M263.0,276.2 L240.9,260.6" stroke-width="8.9" style="--d:0.64s"/><path class="crack-core" pathLength="1" d="M263.0,276.2 L240.9,260.6" stroke-width="5.9" style="--d:0.64s"/><path class="crack-rim" pathLength="1" d="M240.9,260.6 L215.8,244.2" stroke-width="9.4" style="--d:0.79s"/><path class="crack-core" pathLength="1" d="M240.9,260.6 L215.8,244.2" stroke-width="6.4" style="--d:0.79s"/><path class="crack-rim" pathLength="1" d="M215.8,244.2 L186.8,228.3" stroke-width="9.6" style="--d:0.95s"/><path class="crack-core" pathLength="1" d="M215.8,244.2 L186.8,228.3" stroke-width="6.6" style="--d:0.95s"/><path class="crack-rim" pathLength="1" d="M186.8,228.3 L157.3,207.6" stroke-width="7.0" style="--d:1.13s"/><path class="crack-core" pathLength="1" d="M186.8,228.3 L157.3,207.6" stroke-width="4.0" style="--d:1.13s"/><path class="crack-rim" pathLength="1" d="M157.3,207.6 L127.1,182.5" stroke-width="7.1" style="--d:1.33s"/><path class="crack-core" pathLength="1" d="M157.3,207.6 L127.1,182.5" stroke-width="4.1" style="--d:1.33s"/><path class="crack-rim" pathLength="1" d="M127.1,182.5 L89.8,162.8" stroke-width="6.9" style="--d:1.54s"/><path class="crack-core" pathLength="1" d="M127.1,182.5 L89.8,162.8" stroke-width="3.9" style="--d:1.54s"/><path class="crack-rim" pathLength="1" d="M89.8,162.8 L49.6,144.0" stroke-width="5.1" style="--d:1.76s"/><path class="crack-core" pathLength="1" d="M89.8,162.8 L49.6,144.0" stroke-width="2.1" style="--d:1.76s"/><path class="crack-rim" pathLength="1" d="M300.0,300.0 L289.4,283.1" stroke-width="13.2" style="--d:0.38s"/><path class="crack-core" pathLength="1" d="M300.0,300.0 L289.4,283.1" stroke-width="10.2" style="--d:0.38s"/><path class="crack-rim" pathLength="1" d="M289.4,283.1 L277.0,262.5" stroke-width="9.6" style="--d:0.50s"/><path class="crack-core" pathLength="1" d="M289.4,283.1 L277.0,262.5" stroke-width="6.6" style="--d:0.50s"/><path class="crack-rim" pathLength="1" d="M277.0,262.5 L262.4,239.8" stroke-width="10.2" style="--d:0.64s"/><path class="crack-core" pathLength="1" d="M277.0,262.5 L262.4,239.8" stroke-width="7.2" style="--d:0.64s"/><path class="crack-rim" pathLength="1" d="M262.4,239.8 L245.3,215.1" stroke-width="10.5" style="--d:0.79s"/><path class="crack-core" pathLength="1" d="M262.4,239.8 L245.3,215.1" stroke-width="7.5" style="--d:0.79s"/><path class="crack-rim" pathLength="1" d="M245.3,215.1 L229.3,186.2" stroke-width="7.7" style="--d:0.95s"/><path class="crack-core" pathLength="1" d="M245.3,215.1 L229.3,186.2" stroke-width="4.7" style="--d:0.95s"/><path class="crack-rim" pathLength="1" d="M229.3,186.2 L212.2,154.4" stroke-width="7.9" style="--d:1.13s"/><path class="crack-core" pathLength="1" d="M229.3,186.2 L212.2,154.4" stroke-width="4.9" style="--d:1.13s"/><path class="crack-rim" pathLength="1" d="M212.2,154.4 L187.9,123.6" stroke-width="7.8" style="--d:1.33s"/><path class="crack-core" pathLength="1" d="M212.2,154.4 L187.9,123.6" stroke-width="4.8" style="--d:1.33s"/><path class="crack-rim" pathLength="1" d="M187.9,123.6 L163.4,89.4" stroke-width="5.8" style="--d:1.54s"/><path class="crack-core" pathLength="1" d="M187.9,123.6 L163.4,89.4" stroke-width="2.8" style="--d:1.54s"/><path class="crack-rim" pathLength="1" d="M163.4,89.4 L147.1,47.7" stroke-width="5.6" style="--d:1.76s"/><path class="crack-core" pathLength="1" d="M163.4,89.4 L147.1,47.7" stroke-width="2.6" style="--d:1.76s"/><path class="crack-rim" pathLength="1" d="M300.0,300.0 L301.3,280.0" stroke-width="10.2" style="--d:0.38s"/><path class="crack-core" pathLength="1" d="M300.0,300.0 L301.3,280.0" stroke-width="7.2" style="--d:0.38s"/><path class="crack-rim" pathLength="1" d="M301.3,280.0 L302.3,256.1" stroke-width="10.9" style="--d:0.50s"/><path class="crack-core" pathLength="1" d="M301.3,280.0 L302.3,256.1" stroke-width="7.9" style="--d:0.50s"/><path class="crack-rim" pathLength="1" d="M302.3,256.1 L303.2,229.1" stroke-width="11.4" style="--d:0.64s"/><path class="crack-core" pathLength="1" d="M302.3,256.1 L303.2,229.1" stroke-width="8.4" style="--d:0.64s"/><path class="crack-rim" pathLength="1" d="M303.2,229.1 L306.3,199.2" stroke-width="8.3" style="--d:0.79s"/><path class="crack-core" pathLength="1" d="M303.2,229.1 L306.3,199.2" stroke-width="5.3" style="--d:0.79s"/><path class="crack-rim" pathLength="1" d="M306.3,199.2 L308.9,166.3" stroke-width="8.6" style="--d:0.95s"/><path class="crack-core" pathLength="1" d="M306.3,199.2 L308.9,166.3" stroke-width="5.6" style="--d:0.95s"/><path class="crack-rim" pathLength="1" d="M308.9,166.3 L307.3,130.2" stroke-width="8.7" style="--d:1.13s"/><path class="crack-core" pathLength="1" d="M308.9,166.3 L307.3,130.2" stroke-width="5.7" style="--d:1.13s"/><path class="crack-rim" pathLength="1" d="M307.3,130.2 L309.3,91.2" stroke-width="6.4" style="--d:1.33s"/><path class="crack-core" pathLength="1" d="M307.3,130.2 L309.3,91.2" stroke-width="3.4" style="--d:1.33s"/><path class="crack-rim" pathLength="1" d="M309.3,91.2 L318.2,49.7" stroke-width="6.3" style="--d:1.54s"/><path class="crack-core" pathLength="1" d="M309.3,91.2 L318.2,49.7" stroke-width="3.3" style="--d:1.54s"/><path class="crack-rim" pathLength="1" d="M318.2,49.7 L318.4,5.6" stroke-width="6.0" style="--d:1.76s"/><path class="crack-core" pathLength="1" d="M318.2,49.7 L318.4,5.6" stroke-width="3.0" style="--d:1.76s"/><path class="crack-rim" pathLength="1" d="M300.0,300.0 L309.3,282.3" stroke-width="11.7" style="--d:0.38s"/><path class="crack-core" pathLength="1" d="M300.0,300.0 L309.3,282.3" stroke-width="8.7" style="--d:0.38s"/><path class="crack-rim" pathLength="1" d="M309.3,282.3 L320.4,261.0" stroke-width="12.3" style="--d:0.50s"/><path class="crack-core" pathLength="1" d="M309.3,282.3 L320.4,261.0" stroke-width="9.3" style="--d:0.50s"/><path class="crack-rim" pathLength="1" d="M320.4,261.0 L333.9,237.6" stroke-width="8.9" style="--d:0.64s"/><path class="crack-core" pathLength="1" d="M320.4,261.0 L333.9,237.6" stroke-width="5.9" style="--d:0.64s"/><path class="crack-rim" pathLength="1" d="M333.9,237.6 L348.0,211.1" stroke-width="9.4" style="--d:0.79s"/><path class="crack-core" pathLength="1" d="M333.9,237.6 L348.0,211.1" stroke-width="6.4" style="--d:0.79s"/><path class="crack-rim" pathLength="1" d="M348.0,211.1 L361.2,180.8" stroke-width="9.6" style="--d:0.95s"/><path class="crack-core" pathLength="1" d="M348.0,211.1 L361.2,180.8" stroke-width="6.6" style="--d:0.95s"/><path class="crack-rim" pathLength="1" d="M361.2,180.8 L379.3,149.6" stroke-width="7.0" style="--d:1.13s"/><path class="crack-core" pathLength="1" d="M361.2,180.8 L379.3,149.6" stroke-width="4.0" style="--d:1.13s"/><path class="crack-rim" pathLength="1" d="M379.3,149.6 L401.5,117.3" stroke-width="7.1" style="--d:1.33s"/><path class="crack-core" pathLength="1" d="M379.3,149.6 L401.5,117.3" stroke-width="4.1" style="--d:1.33s"/><path class="crack-rim" pathLength="1" d="M401.5,117.3 L417.6,78.3" stroke-width="6.9" style="--d:1.54s"/><path class="crack-core" pathLength="1" d="M401.5,117.3 L417.6,78.3" stroke-width="3.9" style="--d:1.54s"/><path class="crack-rim" pathLength="1" d="M417.6,78.3 L432.9,36.6" stroke-width="5.1" style="--d:1.76s"/><path class="crack-core" pathLength="1" d="M417.6,78.3 L432.9,36.6" stroke-width="2.1" style="--d:1.76s"/><path class="crack-rim" pathLength="1" d="M300.0,300.0 L317.8,290.9" stroke-width="13.2" style="--d:0.38s"/><path class="crack-core" pathLength="1" d="M300.0,300.0 L317.8,290.9" stroke-width="10.2" style="--d:0.38s"/><path class="crack-rim" pathLength="1" d="M317.8,290.9 L339.4,280.5" stroke-width="9.6" style="--d:0.50s"/><path class="crack-core" pathLength="1" d="M317.8,290.9 L339.4,280.5" stroke-width="6.6" style="--d:0.50s"/><path class="crack-rim" pathLength="1" d="M339.4,280.5 L363.4,268.0" stroke-width="10.2" style="--d:0.64s"/><path class="crack-core" pathLength="1" d="M339.4,280.5 L363.4,268.0" stroke-width="7.2" style="--d:0.64s"/><path class="crack-rim" pathLength="1" d="M363.4,268.0 L389.5,253.2" stroke-width="10.5" style="--d:0.79s"/><path class="crack-core" pathLength="1" d="M363.4,268.0 L389.5,253.2" stroke-width="7.5" style="--d:0.79s"/><path class="crack-rim" pathLength="1" d="M389.5,253.2 L419.7,239.8" stroke-width="7.7" style="--d:0.95s"/><path class="crack-core" pathLength="1" d="M389.5,253.2 L419.7,239.8" stroke-width="4.7" style="--d:0.95s"/><path class="crack-rim" pathLength="1" d="M419.7,239.8 L452.9,225.6" stroke-width="7.9" style="--d:1.13s"/><path class="crack-core" pathLength="1" d="M419.7,239.8 L452.9,225.6" stroke-width="4.9" style="--d:1.13s"/><path class="crack-rim" pathLength="1" d="M452.9,225.6 L485.7,204.1" stroke-width="7.8" style="--d:1.33s"/><path class="crack-core" pathLength="1" d="M452.9,225.6 L485.7,204.1" stroke-width="4.8" style="--d:1.33s"/><path class="crack-rim" pathLength="1" d="M485.7,204.1 L522.0,182.9" stroke-width="5.8" style="--d:1.54s"/><path class="crack-core" pathLength="1" d="M485.7,204.1 L522.0,182.9" stroke-width="2.8" style="--d:1.54s"/><path class="crack-rim" pathLength="1" d="M522.0,182.9 L565.0,170.5" stroke-width="5.6" style="--d:1.76s"/><path class="crack-core" pathLength="1" d="M522.0,182.9 L565.0,170.5" stroke-width="2.6" style="--d:1.76s"/><path class="crack-rim" pathLength="1" d="M404.9,296.3 L422.1,304.5" stroke-width="7.0" style="--d:1.22s"/><path class="crack-core" pathLength="1" d="M404.9,296.3 L422.1,304.5" stroke-width="4.0" style="--d:1.22s"/><path class="crack-rim" pathLength="1" d="M422.1,304.5 L446.6,315.2" stroke-width="6.2" style="--d:1.40s"/><path class="crack-core" pathLength="1" d="M422.1,304.5 L446.6,315.2" stroke-width="3.2" style="--d:1.40s"/><path class="crack-rim" pathLength="1" d="M446.6,315.2 L476.6,328.5" stroke-width="5.4" style="--d:1.58s"/><path class="crack-core" pathLength="1" d="M446.6,315.2 L476.6,328.5" stroke-width="2.4" style="--d:1.58s"/><path class="crack-rim" pathLength="1" d="M471.9,294.0 L487.2,282.7" stroke-width="7.0" style="--d:1.55s"/><path class="crack-core" pathLength="1" d="M471.9,294.0 L487.2,282.7" stroke-width="4.0" style="--d:1.55s"/><path class="crack-rim" pathLength="1" d="M487.2,282.7 L509.3,267.8" stroke-width="6.2" style="--d:1.73s"/><path class="crack-core" pathLength="1" d="M487.2,282.7 L509.3,267.8" stroke-width="3.2" style="--d:1.73s"/><path class="crack-rim" pathLength="1" d="M509.3,267.8 L536.3,249.4" stroke-width="5.4" style="--d:1.91s"/><path class="crack-core" pathLength="1" d="M509.3,267.8 L536.3,249.4" stroke-width="2.4" style="--d:1.91s"/><path class="crack-rim" pathLength="1" d="M534.9,291.8 L549.6,303.8" stroke-width="7.0" style="--d:1.85s"/><path class="crack-core" pathLength="1" d="M534.9,291.8 L549.6,303.8" stroke-width="4.0" style="--d:1.85s"/><path class="crack-rim" pathLength="1" d="M549.6,303.8 L570.9,319.5" stroke-width="6.2" style="--d:2.03s"/><path class="crack-core" pathLength="1" d="M549.6,303.8 L570.9,319.5" stroke-width="3.2" style="--d:2.03s"/><path class="crack-rim" pathLength="1" d="M570.9,319.5 L596.9,339.1" stroke-width="5.4" style="--d:2.21s"/><path class="crack-core" pathLength="1" d="M570.9,319.5 L596.9,339.1" stroke-width="2.4" style="--d:2.21s"/><path class="crack-rim" pathLength="1" d="M387.9,357.4 L406.8,359.3" stroke-width="7.0" style="--d:1.22s"/><path class="crack-core" pathLength="1" d="M387.9,357.4 L406.8,359.3" stroke-width="4.0" style="--d:1.22s"/><path class="crack-rim" pathLength="1" d="M406.8,359.3 L433.4,362.8" stroke-width="6.2" style="--d:1.40s"/><path class="crack-core" pathLength="1" d="M406.8,359.3 L433.4,362.8" stroke-width="3.2" style="--d:1.40s"/><path class="crack-rim" pathLength="1" d="M433.4,362.8 L465.9,367.0" stroke-width="5.4" style="--d:1.58s"/><path class="crack-core" pathLength="1" d="M433.4,362.8 L465.9,367.0" stroke-width="2.4" style="--d:1.58s"/><path class="crack-rim" pathLength="1" d="M444.0,394.1 L451.3,411.6" stroke-width="7.0" style="--d:1.55s"/><path class="crack-core" pathLength="1" d="M444.0,394.1 L451.3,411.6" stroke-width="4.0" style="--d:1.55s"/><path class="crack-rim" pathLength="1" d="M451.3,411.6 L462.5,435.8" stroke-width="6.2" style="--d:1.73s"/><path class="crack-core" pathLength="1" d="M451.3,411.6 L462.5,435.8" stroke-width="3.2" style="--d:1.73s"/><path class="crack-rim" pathLength="1" d="M462.5,435.8 L476.0,465.6" stroke-width="5.4" style="--d:1.91s"/><path class="crack-core" pathLength="1" d="M462.5,435.8 L476.0,465.6" stroke-width="2.4" style="--d:1.91s"/><path class="crack-rim" pathLength="1" d="M496.7,428.5 L515.6,425.8" stroke-width="7.0" style="--d:1.85s"/><path class="crack-core" pathLength="1" d="M496.7,428.5 L515.6,425.8" stroke-width="4.0" style="--d:1.85s"/><path class="crack-rim" pathLength="1" d="M515.6,425.8 L542.0,423.4" stroke-width="6.2" style="--d:2.03s"/><path class="crack-core" pathLength="1" d="M515.6,425.8 L542.0,423.4" stroke-width="3.2" style="--d:2.03s"/><path class="crack-rim" pathLength="1" d="M542.0,423.4 L574.3,420.1" stroke-width="5.4" style="--d:2.21s"/><path class="crack-core" pathLength="1" d="M542.0,423.4 L574.3,420.1" stroke-width="2.4" style="--d:2.21s"/><path class="crack-rim" pathLength="1" d="M355.6,389.0 L357.1,408.0" stroke-width="7.0" style="--d:1.22s"/><path class="crack-core" pathLength="1" d="M355.6,389.0 L357.1,408.0" stroke-width="4.0" style="--d:1.22s"/><path class="crack-rim" pathLength="1" d="M357.1,408.0 L360.2,434.6" stroke-width="6.2" style="--d:1.40s"/><path class="crack-core" pathLength="1" d="M357.1,408.0 L360.2,434.6" stroke-width="3.2" style="--d:1.40s"/><path class="crack-rim" pathLength="1" d="M360.2,434.6 L363.7,467.2" stroke-width="5.4" style="--d:1.58s"/><path class="crack-core" pathLength="1" d="M360.2,434.6 L363.7,467.2" stroke-width="2.4" style="--d:1.58s"/><path class="crack-rim" pathLength="1" d="M391.2,445.9 L408.6,453.5" stroke-width="7.0" style="--d:1.55s"/><path class="crack-core" pathLength="1" d="M391.2,445.9 L408.6,453.5" stroke-width="4.0" style="--d:1.55s"/><path class="crack-rim" pathLength="1" d="M408.6,453.5 L432.5,465.2" stroke-width="6.2" style="--d:1.73s"/><path class="crack-core" pathLength="1" d="M408.6,453.5 L432.5,465.2" stroke-width="3.2" style="--d:1.73s"/><path class="crack-rim" pathLength="1" d="M432.5,465.2 L462.0,479.3" stroke-width="5.4" style="--d:1.91s"/><path class="crack-core" pathLength="1" d="M432.5,465.2 L462.0,479.3" stroke-width="2.4" style="--d:1.91s"/><path class="crack-rim" pathLength="1" d="M424.5,499.3 L421.5,518.0" stroke-width="7.0" style="--d:1.85s"/><path class="crack-core" pathLength="1" d="M424.5,499.3 L421.5,518.0" stroke-width="4.0" style="--d:1.85s"/><path class="crack-rim" pathLength="1" d="M421.5,518.0 L418.5,544.4" stroke-width="6.2" style="--d:2.03s"/><path class="crack-core" pathLength="1" d="M421.5,518.0 L418.5,544.4" stroke-width="3.2" style="--d:2.03s"/><path class="crack-rim" pathLength="1" d="M418.5,544.4 L414.6,576.7" stroke-width="5.4" style="--d:2.21s"/><path class="crack-core" pathLength="1" d="M418.5,544.4 L414.6,576.7" stroke-width="2.4" style="--d:2.21s"/><path class="crack-rim" pathLength="1" d="M294.2,404.8 L302.1,422.2" stroke-width="7.0" style="--d:1.22s"/><path class="crack-core" pathLength="1" d="M294.2,404.8 L302.1,422.2" stroke-width="4.0" style="--d:1.22s"/><path class="crack-rim" pathLength="1" d="M302.1,422.2 L312.3,446.9" stroke-width="6.2" style="--d:1.40s"/><path class="crack-core" pathLength="1" d="M302.1,422.2 L312.3,446.9" stroke-width="3.2" style="--d:1.40s"/><path class="crack-rim" pathLength="1" d="M312.3,446.9 L324.9,477.2" stroke-width="5.4" style="--d:1.58s"/><path class="crack-core" pathLength="1" d="M312.3,446.9 L324.9,477.2" stroke-width="2.4" style="--d:1.58s"/><path class="crack-rim" pathLength="1" d="M290.5,471.7 L279.0,486.8" stroke-width="7.0" style="--d:1.55s"/><path class="crack-core" pathLength="1" d="M290.5,471.7 L279.0,486.8" stroke-width="4.0" style="--d:1.55s"/><path class="crack-rim" pathLength="1" d="M279.0,486.8 L263.6,508.6" stroke-width="6.2" style="--d:1.73s"/><path class="crack-core" pathLength="1" d="M279.0,486.8 L263.6,508.6" stroke-width="3.2" style="--d:1.73s"/><path class="crack-rim" pathLength="1" d="M263.6,508.6 L244.6,535.2" stroke-width="5.4" style="--d:1.91s"/><path class="crack-core" pathLength="1" d="M263.6,508.6 L244.6,535.2" stroke-width="2.4" style="--d:1.91s"/><path class="crack-rim" pathLength="1" d="M287.1,534.6 L298.8,549.6" stroke-width="7.0" style="--d:1.85s"/><path class="crack-core" pathLength="1" d="M287.1,534.6 L298.8,549.6" stroke-width="4.0" style="--d:1.85s"/><path class="crack-rim" pathLength="1" d="M298.8,549.6 L314.1,571.3" stroke-width="6.2" style="--d:2.03s"/><path class="crack-core" pathLength="1" d="M298.8,549.6 L314.1,571.3" stroke-width="3.2" style="--d:2.03s"/><path class="crack-rim" pathLength="1" d="M314.1,571.3 L333.1,597.7" stroke-width="5.4" style="--d:2.21s"/><path class="crack-core" pathLength="1" d="M314.1,571.3 L333.1,597.7" stroke-width="2.4" style="--d:2.21s"/><path class="crack-rim" pathLength="1" d="M250.7,392.7 L235.1,403.5" stroke-width="7.0" style="--d:1.22s"/><path class="crack-core" pathLength="1" d="M250.7,392.7 L235.1,403.5" stroke-width="4.0" style="--d:1.22s"/><path class="crack-rim" pathLength="1" d="M235.1,403.5 L213.5,419.4" stroke-width="6.2" style="--d:1.40s"/><path class="crack-core" pathLength="1" d="M235.1,403.5 L213.5,419.4" stroke-width="3.2" style="--d:1.40s"/><path class="crack-rim" pathLength="1" d="M213.5,419.4 L187.0,438.7" stroke-width="5.4" style="--d:1.58s"/><path class="crack-core" pathLength="1" d="M213.5,419.4 L187.0,438.7" stroke-width="2.4" style="--d:1.58s"/><path class="crack-rim" pathLength="1" d="M219.3,451.9 L221.4,470.8" stroke-width="7.0" style="--d:1.55s"/><path class="crack-core" pathLength="1" d="M219.3,451.9 L221.4,470.8" stroke-width="4.0" style="--d:1.55s"/><path class="crack-rim" pathLength="1" d="M221.4,470.8 L223.2,497.4" stroke-width="6.2" style="--d:1.73s"/><path class="crack-core" pathLength="1" d="M221.4,470.8 L223.2,497.4" stroke-width="3.2" style="--d:1.73s"/><path class="crack-rim" pathLength="1" d="M223.2,497.4 L225.7,529.9" stroke-width="5.4" style="--d:1.91s"/><path class="crack-core" pathLength="1" d="M223.2,497.4 L225.7,529.9" stroke-width="2.4" style="--d:1.91s"/><path class="crack-rim" pathLength="1" d="M189.7,507.5 L171.9,514.2" stroke-width="7.0" style="--d:1.85s"/><path class="crack-core" pathLength="1" d="M189.7,507.5 L171.9,514.2" stroke-width="4.0" style="--d:1.85s"/><path class="crack-rim" pathLength="1" d="M171.9,514.2 L147.6,524.9" stroke-width="6.2" style="--d:2.03s"/><path class="crack-core" pathLength="1" d="M171.9,514.2 L147.6,524.9" stroke-width="3.2" style="--d:2.03s"/><path class="crack-rim" pathLength="1" d="M147.6,524.9 L117.7,537.6" stroke-width="5.4" style="--d:2.21s"/><path class="crack-core" pathLength="1" d="M147.6,524.9 L117.7,537.6" stroke-width="2.4" style="--d:2.21s"/><path class="crack-rim" pathLength="1" d="M206.3,347.4 L195.2,362.9" stroke-width="7.0" style="--d:1.22s"/><path class="crack-core" pathLength="1" d="M206.3,347.4 L195.2,362.9" stroke-width="4.0" style="--d:1.22s"/><path class="crack-rim" pathLength="1" d="M195.2,362.9 L178.9,384.1" stroke-width="6.2" style="--d:1.40s"/><path class="crack-core" pathLength="1" d="M195.2,362.9 L178.9,384.1" stroke-width="3.2" style="--d:1.40s"/><path class="crack-rim" pathLength="1" d="M178.9,384.1 L159.0,410.2" stroke-width="5.4" style="--d:1.58s"/><path class="crack-core" pathLength="1" d="M178.9,384.1 L159.0,410.2" stroke-width="2.4" style="--d:1.58s"/><path class="crack-rim" pathLength="1" d="M146.5,377.7 L127.7,375.2" stroke-width="7.0" style="--d:1.55s"/><path class="crack-core" pathLength="1" d="M146.5,377.7 L127.7,375.2" stroke-width="4.0" style="--d:1.55s"/><path class="crack-rim" pathLength="1" d="M127.7,375.2 L101.1,372.8" stroke-width="6.2" style="--d:1.73s"/><path class="crack-core" pathLength="1" d="M127.7,375.2 L101.1,372.8" stroke-width="3.2" style="--d:1.73s"/><path class="crack-rim" pathLength="1" d="M101.1,372.8 L68.6,369.7" stroke-width="5.4" style="--d:1.91s"/><path class="crack-core" pathLength="1" d="M101.1,372.8 L68.6,369.7" stroke-width="2.4" style="--d:1.91s"/><path class="crack-rim" pathLength="1" d="M90.3,406.1 L83.2,423.8" stroke-width="7.0" style="--d:1.85s"/><path class="crack-core" pathLength="1" d="M90.3,406.1 L83.2,423.8" stroke-width="4.0" style="--d:1.85s"/><path class="crack-rim" pathLength="1" d="M83.2,423.8 L72.1,447.9" stroke-width="6.2" style="--d:2.03s"/><path class="crack-core" pathLength="1" d="M83.2,423.8 L72.1,447.9" stroke-width="3.2" style="--d:2.03s"/><path class="crack-rim" pathLength="1" d="M72.1,447.9 L58.8,477.5" stroke-width="5.4" style="--d:2.21s"/><path class="crack-core" pathLength="1" d="M72.1,447.9 L58.8,477.5" stroke-width="2.4" style="--d:2.21s"/><path class="crack-rim" pathLength="1" d="M195.1,303.7 L177.9,295.5" stroke-width="7.0" style="--d:1.22s"/><path class="crack-core" pathLength="1" d="M195.1,303.7 L177.9,295.5" stroke-width="4.0" style="--d:1.22s"/><path class="crack-rim" pathLength="1" d="M177.9,295.5 L153.4,284.8" stroke-width="6.2" style="--d:1.40s"/><path class="crack-core" pathLength="1" d="M177.9,295.5 L153.4,284.8" stroke-width="3.2" style="--d:1.40s"/><path class="crack-rim" pathLength="1" d="M153.4,284.8 L123.4,271.5" stroke-width="5.4" style="--d:1.58s"/><path class="crack-core" pathLength="1" d="M153.4,284.8 L123.4,271.5" stroke-width="2.4" style="--d:1.58s"/><path class="crack-rim" pathLength="1" d="M128.1,306.0 L112.8,317.3" stroke-width="7.0" style="--d:1.55s"/><path class="crack-core" pathLength="1" d="M128.1,306.0 L112.8,317.3" stroke-width="4.0" style="--d:1.55s"/><path class="crack-rim" pathLength="1" d="M112.8,317.3 L90.7,332.2" stroke-width="6.2" style="--d:1.73s"/><path class="crack-core" pathLength="1" d="M112.8,317.3 L90.7,332.2" stroke-width="3.2" style="--d:1.73s"/><path class="crack-rim" pathLength="1" d="M90.7,332.2 L63.7,350.6" stroke-width="5.4" style="--d:1.91s"/><path class="crack-core" pathLength="1" d="M90.7,332.2 L63.7,350.6" stroke-width="2.4" style="--d:1.91s"/><path class="crack-rim" pathLength="1" d="M65.1,308.2 L50.4,296.2" stroke-width="7.0" style="--d:1.85s"/><path class="crack-core" pathLength="1" d="M65.1,308.2 L50.4,296.2" stroke-width="4.0" style="--d:1.85s"/><path class="crack-rim" pathLength="1" d="M50.4,296.2 L29.1,280.5" stroke-width="6.2" style="--d:2.03s"/><path class="crack-core" pathLength="1" d="M50.4,296.2 L29.1,280.5" stroke-width="3.2" style="--d:2.03s"/><path class="crack-rim" pathLength="1" d="M29.1,280.5 L3.1,260.9" stroke-width="5.4" style="--d:2.21s"/><path class="crack-core" pathLength="1" d="M29.1,280.5 L3.1,260.9" stroke-width="2.4" style="--d:2.21s"/><path class="crack-rim" pathLength="1" d="M212.1,242.6 L193.2,240.7" stroke-width="7.0" style="--d:1.22s"/><path class="crack-core" pathLength="1" d="M212.1,242.6 L193.2,240.7" stroke-width="4.0" style="--d:1.22s"/><path class="crack-rim" pathLength="1" d="M193.2,240.7 L166.6,237.2" stroke-width="6.2" style="--d:1.40s"/><path class="crack-core" pathLength="1" d="M193.2,240.7 L166.6,237.2" stroke-width="3.2" style="--d:1.40s"/><path class="crack-rim" pathLength="1" d="M166.6,237.2 L134.1,233.0" stroke-width="5.4" style="--d:1.58s"/><path class="crack-core" pathLength="1" d="M166.6,237.2 L134.1,233.0" stroke-width="2.4" style="--d:1.58s"/><path class="crack-rim" pathLength="1" d="M156.0,205.9 L148.7,188.4" stroke-width="7.0" style="--d:1.55s"/><path class="crack-core" pathLength="1" d="M156.0,205.9 L148.7,188.4" stroke-width="4.0" style="--d:1.55s"/><path class="crack-rim" pathLength="1" d="M148.7,188.4 L137.5,164.2" stroke-width="6.2" style="--d:1.73s"/><path class="crack-core" pathLength="1" d="M148.7,188.4 L137.5,164.2" stroke-width="3.2" style="--d:1.73s"/><path class="crack-rim" pathLength="1" d="M137.5,164.2 L124.0,134.4" stroke-width="5.4" style="--d:1.91s"/><path class="crack-core" pathLength="1" d="M137.5,164.2 L124.0,134.4" stroke-width="2.4" style="--d:1.91s"/><path class="crack-rim" pathLength="1" d="M103.3,171.5 L84.4,174.2" stroke-width="7.0" style="--d:1.85s"/><path class="crack-core" pathLength="1" d="M103.3,171.5 L84.4,174.2" stroke-width="4.0" style="--d:1.85s"/><path class="crack-rim" pathLength="1" d="M84.4,174.2 L58.0,176.6" stroke-width="6.2" style="--d:2.03s"/><path class="crack-core" pathLength="1" d="M84.4,174.2 L58.0,176.6" stroke-width="3.2" style="--d:2.03s"/><path class="crack-rim" pathLength="1" d="M58.0,176.6 L25.7,179.9" stroke-width="5.4" style="--d:2.21s"/><path class="crack-core" pathLength="1" d="M58.0,176.6 L25.7,179.9" stroke-width="2.4" style="--d:2.21s"/><path class="crack-rim" pathLength="1" d="M244.4,211.0 L242.9,192.0" stroke-width="7.0" style="--d:1.22s"/><path class="crack-core" pathLength="1" d="M244.4,211.0 L242.9,192.0" stroke-width="4.0" style="--d:1.22s"/><path class="crack-rim" pathLength="1" d="M242.9,192.0 L239.8,165.4" stroke-width="6.2" style="--d:1.40s"/><path class="crack-core" pathLength="1" d="M242.9,192.0 L239.8,165.4" stroke-width="3.2" style="--d:1.40s"/><path class="crack-rim" pathLength="1" d="M239.8,165.4 L236.3,132.8" stroke-width="5.4" style="--d:1.58s"/><path class="crack-core" pathLength="1" d="M239.8,165.4 L236.3,132.8" stroke-width="2.4" style="--d:1.58s"/><path class="crack-rim" pathLength="1" d="M208.8,154.1 L191.4,146.5" stroke-width="7.0" style="--d:1.55s"/><path class="crack-core" pathLength="1" d="M208.8,154.1 L191.4,146.5" stroke-width="4.0" style="--d:1.55s"/><path class="crack-rim" pathLength="1" d="M191.4,146.5 L167.5,134.8" stroke-width="6.2" style="--d:1.73s"/><path class="crack-core" pathLength="1" d="M191.4,146.5 L167.5,134.8" stroke-width="3.2" style="--d:1.73s"/><path class="crack-rim" pathLength="1" d="M167.5,134.8 L138.0,120.7" stroke-width="5.4" style="--d:1.91s"/><path class="crack-core" pathLength="1" d="M167.5,134.8 L138.0,120.7" stroke-width="2.4" style="--d:1.91s"/><path class="crack-rim" pathLength="1" d="M175.5,100.7 L178.5,82.0" stroke-width="7.0" style="--d:1.85s"/><path class="crack-core" pathLength="1" d="M175.5,100.7 L178.5,82.0" stroke-width="4.0" style="--d:1.85s"/><path class="crack-rim" pathLength="1" d="M178.5,82.0 L181.5,55.6" stroke-width="6.2" style="--d:2.03s"/><path class="crack-core" pathLength="1" d="M178.5,82.0 L181.5,55.6" stroke-width="3.2" style="--d:2.03s"/><path class="crack-rim" pathLength="1" d="M181.5,55.6 L185.4,23.3" stroke-width="5.4" style="--d:2.21s"/><path class="crack-core" pathLength="1" d="M181.5,55.6 L185.4,23.3" stroke-width="2.4" style="--d:2.21s"/><path class="crack-rim" pathLength="1" d="M305.8,195.2 L297.9,177.8" stroke-width="7.0" style="--d:1.22s"/><path class="crack-core" pathLength="1" d="M305.8,195.2 L297.9,177.8" stroke-width="4.0" style="--d:1.22s"/><path class="crack-rim" pathLength="1" d="M297.9,177.8 L287.7,153.1" stroke-width="6.2" style="--d:1.40s"/><path class="crack-core" pathLength="1" d="M297.9,177.8 L287.7,153.1" stroke-width="3.2" style="--d:1.40s"/><path class="crack-rim" pathLength="1" d="M287.7,153.1 L275.1,122.8" stroke-width="5.4" style="--d:1.58s"/><path class="crack-core" pathLength="1" d="M287.7,153.1 L275.1,122.8" stroke-width="2.4" style="--d:1.58s"/><path class="crack-rim" pathLength="1" d="M309.5,128.3 L321.0,113.2" stroke-width="7.0" style="--d:1.55s"/><path class="crack-core" pathLength="1" d="M309.5,128.3 L321.0,113.2" stroke-width="4.0" style="--d:1.55s"/><path class="crack-rim" pathLength="1" d="M321.0,113.2 L336.4,91.4" stroke-width="6.2" style="--d:1.73s"/><path class="crack-core" pathLength="1" d="M321.0,113.2 L336.4,91.4" stroke-width="3.2" style="--d:1.73s"/><path class="crack-rim" pathLength="1" d="M336.4,91.4 L355.4,64.8" stroke-width="5.4" style="--d:1.91s"/><path class="crack-core" pathLength="1" d="M336.4,91.4 L355.4,64.8" stroke-width="2.4" style="--d:1.91s"/><path class="crack-rim" pathLength="1" d="M312.9,65.4 L301.2,50.4" stroke-width="7.0" style="--d:1.85s"/><path class="crack-core" pathLength="1" d="M312.9,65.4 L301.2,50.4" stroke-width="4.0" style="--d:1.85s"/><path class="crack-rim" pathLength="1" d="M301.2,50.4 L285.9,28.7" stroke-width="6.2" style="--d:2.03s"/><path class="crack-core" pathLength="1" d="M301.2,50.4 L285.9,28.7" stroke-width="3.2" style="--d:2.03s"/><path class="crack-rim" pathLength="1" d="M285.9,28.7 L266.9,2.3" stroke-width="5.4" style="--d:2.21s"/><path class="crack-core" pathLength="1" d="M285.9,28.7 L266.9,2.3" stroke-width="2.4" style="--d:2.21s"/><path class="crack-rim" pathLength="1" d="M349.3,207.3 L364.9,196.5" stroke-width="7.0" style="--d:1.22s"/><path class="crack-core" pathLength="1" d="M349.3,207.3 L364.9,196.5" stroke-width="4.0" style="--d:1.22s"/><path class="crack-rim" pathLength="1" d="M364.9,196.5 L386.5,180.6" stroke-width="6.2" style="--d:1.40s"/><path class="crack-core" pathLength="1" d="M364.9,196.5 L386.5,180.6" stroke-width="3.2" style="--d:1.40s"/><path class="crack-rim" pathLength="1" d="M386.5,180.6 L413.0,161.3" stroke-width="5.4" style="--d:1.58s"/><path class="crack-core" pathLength="1" d="M386.5,180.6 L413.0,161.3" stroke-width="2.4" style="--d:1.58s"/><path class="crack-rim" pathLength="1" d="M380.7,148.1 L378.6,129.2" stroke-width="7.0" style="--d:1.55s"/><path class="crack-core" pathLength="1" d="M380.7,148.1 L378.6,129.2" stroke-width="4.0" style="--d:1.55s"/><path class="crack-rim" pathLength="1" d="M378.6,129.2 L376.8,102.6" stroke-width="6.2" style="--d:1.73s"/><path class="crack-core" pathLength="1" d="M378.6,129.2 L376.8,102.6" stroke-width="3.2" style="--d:1.73s"/><path class="crack-rim" pathLength="1" d="M376.8,102.6 L374.3,70.1" stroke-width="5.4" style="--d:1.91s"/><path class="crack-core" pathLength="1" d="M376.8,102.6 L374.3,70.1" stroke-width="2.4" style="--d:1.91s"/><path class="crack-rim" pathLength="1" d="M410.3,92.5 L428.1,85.8" stroke-width="7.0" style="--d:1.85s"/><path class="crack-core" pathLength="1" d="M410.3,92.5 L428.1,85.8" stroke-width="4.0" style="--d:1.85s"/><path class="crack-rim" pathLength="1" d="M428.1,85.8 L452.4,75.1" stroke-width="6.2" style="--d:2.03s"/><path class="crack-core" pathLength="1" d="M428.1,85.8 L452.4,75.1" stroke-width="3.2" style="--d:2.03s"/><path class="crack-rim" pathLength="1" d="M452.4,75.1 L482.3,62.4" stroke-width="5.4" style="--d:2.21s"/><path class="crack-core" pathLength="1" d="M452.4,75.1 L482.3,62.4" stroke-width="2.4" style="--d:2.21s"/><path class="crack-rim" pathLength="1" d="M393.7,252.6 L404.8,237.1" stroke-width="7.0" style="--d:1.22s"/><path class="crack-core" pathLength="1" d="M393.7,252.6 L404.8,237.1" stroke-width="4.0" style="--d:1.22s"/><path class="crack-rim" pathLength="1" d="M404.8,237.1 L421.1,215.9" stroke-width="6.2" style="--d:1.40s"/><path class="crack-core" pathLength="1" d="M404.8,237.1 L421.1,215.9" stroke-width="3.2" style="--d:1.40s"/><path class="crack-rim" pathLength="1" d="M421.1,215.9 L441.0,189.8" stroke-width="5.4" style="--d:1.58s"/><path class="crack-core" pathLength="1" d="M421.1,215.9 L441.0,189.8" stroke-width="2.4" style="--d:1.58s"/><path class="crack-rim" pathLength="1" d="M453.5,222.3 L472.3,224.8" stroke-width="7.0" style="--d:1.55s"/><path class="crack-core" pathLength="1" d="M453.5,222.3 L472.3,224.8" stroke-width="4.0" style="--d:1.55s"/><path class="crack-rim" pathLength="1" d="M472.3,224.8 L498.9,227.2" stroke-width="6.2" style="--d:1.73s"/><path class="crack-core" pathLength="1" d="M472.3,224.8 L498.9,227.2" stroke-width="3.2" style="--d:1.73s"/><path class="crack-rim" pathLength="1" d="M498.9,227.2 L531.4,230.3" stroke-width="5.4" style="--d:1.91s"/><path class="crack-core" pathLength="1" d="M498.9,227.2 L531.4,230.3" stroke-width="2.4" style="--d:1.91s"/><path class="crack-rim" pathLength="1" d="M509.7,193.9 L516.8,176.2" stroke-width="7.0" style="--d:1.85s"/><path class="crack-core" pathLength="1" d="M509.7,193.9 L516.8,176.2" stroke-width="4.0" style="--d:1.85s"/><path class="crack-rim" pathLength="1" d="M516.8,176.2 L527.9,152.1" stroke-width="6.2" style="--d:2.03s"/><path class="crack-core" pathLength="1" d="M516.8,176.2 L527.9,152.1" stroke-width="3.2" style="--d:2.03s"/><path class="crack-rim" pathLength="1" d="M527.9,152.1 L541.2,122.5" stroke-width="5.4" style="--d:2.21s"/><path class="crack-core" pathLength="1" d="M527.9,152.1 L541.2,122.5" stroke-width="2.4" style="--d:2.21s"/></g>
+    <g class="impact-rocks">
+      <path d="M286 280 l-23 -18 8 -20 24 12 8 20z" />
+      <path d="M318 286 l24 -20 18 9 -13 25 -23 8z" />
+      <path d="M282 321 l-25 12 -16 -13 20 -23 22 6z" />
+      <path d="M319 322 l18 17 -8 22 -25 -17 2 -17z" />
+      <path d="M300 270 l-7 -30 17 -9 8 30z" />
+      <path d="M300 333 l-5 29 17 8 6 -29z" />
+    </g>
+  </svg>
+  <div class="dust-cloud dust-a"></div><div class="dust-cloud dust-b"></div>
+  <div class="dust-cloud dust-c"></div><div class="dust-cloud dust-d"></div>
+  <i class="debris debris-a"></i><i class="debris debris-b"></i><i class="debris debris-c"></i>
+  <i class="debris debris-d"></i><i class="debris debris-e"></i><i class="debris debris-f"></i>
+  <div class="ground-shock"></div>
+</section>
+</main>
+</body>
+</html>
